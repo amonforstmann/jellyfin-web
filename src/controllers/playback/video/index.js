@@ -198,6 +198,7 @@ export default function (view) {
             btnRewind.disabled = true;
             view.querySelector('.btnSubtitles').classList.add('hide');
             view.querySelector('.btnAudio').classList.add('hide');
+            view.querySelector('.btnVideo').classList.add('hide');
             view.querySelector('.osdTitle').innerHTML = '';
             view.querySelector('.osdMediaInfo').innerHTML = '';
             return;
@@ -222,6 +223,12 @@ export default function (view) {
             view.querySelector('.btnAudio').classList.remove('hide');
         } else {
             view.querySelector('.btnAudio').classList.add('hide');
+        }
+
+        if (playbackManager.videoTracks(player).length > 1) {
+            view.querySelector('.btnVideo').classList.remove('hide');
+        } else {
+            view.querySelector('.btnVideo').classList.add('hide');
         }
 
         if (currentItem.Chapters?.length > 1) {
@@ -1046,6 +1053,43 @@ export default function (view) {
 
                 if (index !== currentIndex) {
                     playbackManager.setAudioStreamIndex(index, player);
+                }
+            }).finally(() => {
+                resetIdle();
+            });
+
+            setTimeout(resetIdle, 0);
+        });
+    }
+
+    function showVideoTrackSelection() {
+        const player = currentPlayer;
+        const videoTracks = playbackManager.videoTracks(player);
+        const currentIndex = playbackManager.getVideoStreamIndex(player);
+        const menuItems = videoTracks.map(function (stream) {
+            const opt = {
+                name: stream.DisplayTitle,
+                id: stream.Index
+            };
+
+            if (stream.Index === currentIndex) {
+                opt.selected = true;
+            }
+
+            return opt;
+        });
+        const positionTo = this;
+
+        import('../../../components/actionSheet/actionSheet').then(({ default: actionsheet }) => {
+            actionsheet.show({
+                items: menuItems,
+                title: globalize.translate('Video'),
+                positionTo: positionTo
+            }).then(function (id) {
+                const index = parseInt(id, 10);
+
+                if (index !== currentIndex) {
+                    playbackManager.setVideoStreamIndex(index, player);
                 }
             }).finally(() => {
                 resetIdle();
@@ -1959,6 +2003,7 @@ export default function (view) {
         playbackManager.fastForward(currentPlayer);
     });
     view.querySelector('.btnAudio').addEventListener('click', showAudioTrackSelection);
+    view.querySelector('.btnVideo').addEventListener('click', showVideoTrackSelection);
     view.querySelector('.btnSubtitles').addEventListener('click', showSubtitleTrackSelection);
 
     // HACK: Remove `emby-button` from the rating button to make it look like the other buttons
