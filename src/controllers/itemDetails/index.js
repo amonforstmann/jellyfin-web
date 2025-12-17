@@ -235,10 +235,10 @@ function renderVideoSelections(page, mediaSources) {
     const tracks = mediaSource.MediaStreams.filter(function (m) {
         return m.Type === 'Video';
     });
-
+    tracks.sort(itemHelper.sortTracks);
     const select = page.querySelector('.selectVideo');
     select.setLabel(globalize.translate('Video'));
-    const selectedId = tracks.length ? tracks[0].Index : -1;
+    const selectedId = mediaSource.DefaultVideoStreamIndex ?? (tracks.length ? tracks[0].Index : -1);
     select.innerHTML = tracks.map(function (v) {
         const selected = v.Index === selectedId ? ' selected' : '';
         const titleParts = [];
@@ -254,9 +254,12 @@ function renderVideoSelections(page, mediaSources) {
 
         return '<option value="' + v.Index + '" ' + selected + '>' + (v.DisplayTitle || titleParts.join(' ')) + '</option>';
     }).join('');
-    select.setAttribute('disabled', 'disabled');
 
-    if (tracks.length) {
+    if (tracks.length > 1) {
+        select.removeAttribute('disabled');
+        page.querySelector('.selectVideoContainer').classList.remove('hide');
+    } else if (tracks.length === 1) {
+        select.setAttribute('disabled', 'disabled');
         page.querySelector('.selectVideoContainer').classList.remove('hide');
     } else {
         page.querySelector('.selectVideoContainer').classList.add('hide');
@@ -1954,10 +1957,12 @@ export default function (view, params) {
 
     function getPlayOptions(startPosition) {
         const audioStreamIndex = view.querySelector('.selectAudio').value || null;
+        const videoStreamIndex = view.querySelector('.selectVideo').value || null;
         return {
             startPositionTicks: startPosition,
             mediaSourceId: view.querySelector('.selectSource').value,
             audioStreamIndex: audioStreamIndex,
+            videoStreamIndex: videoStreamIndex,
             subtitleStreamIndex: view.querySelector('.selectSubtitles').value
         };
     }

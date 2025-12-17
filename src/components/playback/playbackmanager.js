@@ -458,6 +458,9 @@ async function getPlaybackInfo(player, apiClient, item, deviceProfile, mediaSour
     if (options.secondarySubtitleStreamIndex != null) {
         query.SecondarySubtitleStreamIndex = options.secondarySubtitleStreamIndex;
     }
+    if (options.videoStreamIndex != null) {
+        query.VideoStreamIndex = options.videoStreamIndex;
+    }
     if (options.enableDirectPlay != null) {
         query.EnableDirectPlay = options.enableDirectPlay;
     }
@@ -1291,6 +1294,15 @@ export class PlaybackManager {
             return getPlayerData(player).audioStreamIndex;
         };
 
+        self.getVideoStreamIndex = function (player) {
+            player = player || self._currentPlayer;
+            if (player && !enableLocalPlaylistManagement(player)) {
+                return player.getVideoStreamIndex?.();
+            }
+
+            return getPlayerData(player).videoStreamIndex;
+        };
+
         function isAudioStreamSupported(mediaSource, index, deviceProfile) {
             let mediaStream;
             const mediaStreams = mediaSource.MediaStreams;
@@ -1343,6 +1355,17 @@ export class PlaybackManager {
                     }
                 });
             }
+        };
+
+        self.setVideoStreamIndex = function (index, player) {
+            player = player || self._currentPlayer;
+            if (player && !enableLocalPlaylistManagement(player)) {
+                return player.setVideoStreamIndex?.(index);
+            }
+
+            // Video track switching always requires a stream change (no native HTML5 support)
+            changeStream(player, getCurrentTicks(player), { VideoStreamIndex: index });
+            getPlayerData(player).videoStreamIndex = index;
         };
 
         function getSavedMaxStreamingBitrate(apiClient, mediaType) {
@@ -1713,6 +1736,7 @@ export class PlaybackManager {
                 const audioStreamIndex = params.AudioStreamIndex == null ? getPlayerData(player).audioStreamIndex : params.AudioStreamIndex;
                 const subtitleStreamIndex = params.SubtitleStreamIndex == null ? getPlayerData(player).subtitleStreamIndex : params.SubtitleStreamIndex;
                 const secondarySubtitleStreamIndex = params.SecondarySubtitleStreamIndex == null ? getPlayerData(player).secondarySubtitleStreamIndex : params.SecondarySubtitleStreamIndex;
+                const videoStreamIndex = params.VideoStreamIndex == null ? getPlayerData(player).videoStreamIndex : params.VideoStreamIndex;
 
                 let currentMediaSource = self.currentMediaSource(player);
                 const apiClient = ServerConnections.getApiClient(currentItem.ServerId);
@@ -1731,6 +1755,7 @@ export class PlaybackManager {
                     isPlayback: true,
                     audioStreamIndex,
                     subtitleStreamIndex,
+                    videoStreamIndex,
                     enableDirectPlay: params.EnableDirectPlay,
                     enableDirectStream: params.EnableDirectStream,
                     allowVideoStreamCopy: params.AllowVideoStreamCopy,
@@ -3275,10 +3300,12 @@ export class PlaybackManager {
                 playerData.audioStreamIndex = mediaSource.DefaultAudioStreamIndex;
                 playerData.subtitleStreamIndex = mediaSource.DefaultSubtitleStreamIndex;
                 playerData.secondarySubtitleStreamIndex = mediaSource.DefaultSecondarySubtitleStreamIndex;
+                playerData.videoStreamIndex = mediaSource.DefaultVideoStreamIndex;
             } else {
                 playerData.audioStreamIndex = null;
                 playerData.subtitleStreamIndex = null;
                 playerData.secondarySubtitleStreamIndex = null;
+                playerData.videoStreamIndex = null;
             }
 
             self._playNextAfterEnded = true;
@@ -4068,6 +4095,15 @@ export class PlaybackManager {
         const mediaStreams = mediaSource?.MediaStreams || [];
         return mediaStreams.filter(function (s) {
             return s.Type === 'Subtitle';
+        }).sort(itemHelper.sortTracks);
+    }
+
+    videoTracks(player = this._currentPlayer) {
+        const mediaSource = this.currentMediaSource(player);
+
+        const mediaStreams = mediaSource?.MediaStreams || [];
+        return mediaStreams.filter(function (s) {
+            return s.Type === 'Video';
         }).sort(itemHelper.sortTracks);
     }
 
